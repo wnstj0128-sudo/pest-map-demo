@@ -1,0 +1,8 @@
+{
+  "enabled": false,
+  "endpoint": "https://api.odcloud.kr/api/CHANGE_THIS/1.0",
+  "serviceKey": "YOUR_PUBLIC_DATA_PORTAL_SERVICE_KEY",
+  "keyword": "해충",
+  "resolvedField": "status",
+  "resolvedValues": ["해결", "완료", "resolved", "closed"]
+}

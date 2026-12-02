@@ -1,0 +1,80 @@
+{
+  "mosquito": {
+    "name": "모기",
+    "seasonMonths": [5, 6, 7, 8, 9],
+    "weatherRules": { "tempMin": 22, "humidityMin": 60, "rainBoost": true },
+    "placeKeywords": ["공원", "하천", "천", "호수", "저수지", "캠핑장"],
+    "reasons": [
+      "따뜻하고 습한 날씨에서 활동 가능성이 커집니다.",
+      "고인 물과 수변 공간은 번식 위험을 높입니다."
+    ],
+    "sources": [
+      "https://www.cdc.gov/mosquitoes/prevention/index.html",
+      "https://www.epa.gov/climate-indicators/climate-change-indicators-lyme-disease"
+    ]
+  },
+  "tick": {
+    "name": "진드기",
+    "seasonMonths": [4, 5, 6, 7, 8, 9, 10],
+    "weatherRules": { "tempMin": 18, "humidityMin": 60, "rainBoost": false },
+    "placeKeywords": ["공원", "산", "숲", "하천", "캠핑장", "둘레길"],
+    "reasons": [
+      "풀숲, 산책로, 야외 활동 지역에서 접촉 위험이 커집니다.",
+      "따뜻한 계절에는 활동 기간이 길어질 수 있습니다."
+    ],
+    "sources": [
+      "https://www.cdc.gov/ticks/prevention/index.html",
+      "https://www.epa.gov/climate-indicators/climate-change-indicators-lyme-disease"
+    ]
+  },
+  "bedbug": {
+    "name": "빈대",
+    "seasonMonths": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    "weatherRules": { "tempMin": 0, "humidityMin": 0, "rainBoost": false },
+    "placeKeywords": ["호텔", "모텔", "고시원", "기숙사", "찜질방", "터미널", "역"],
+    "reasons": [
+      "실내 이동과 숙박 시설 이용이 확산 위험을 높입니다.",
+      "기상보다 사람과 물품의 이동 신호가 더 중요합니다."
+    ],
+    "sources": [
+      "https://www.cdc.gov/bed-bugs/about/index.html"
+    ]
+  },
+  "lovebug": {
+    "name": "러브버그",
+    "seasonMonths": [5, 6, 7],
+    "weatherRules": { "tempMin": 22, "humidityMin": 60, "rainBoost": true },
+    "placeKeywords": ["공원", "하천", "산", "숲", "도로"],
+    "reasons": [
+      "초여름, 습도 상승, 수변/녹지 인접 지역에서 출현 민원이 증가할 수 있습니다."
+    ],
+    "sources": [
+      "https://sfyl.ifas.ufl.edu/archive/hot_topics/environment/lovebugs.shtml"
+    ]
+  },
+  "wasp": {
+    "name": "말벌",
+    "seasonMonths": [6, 7, 8, 9, 10],
+    "weatherRules": { "tempMin": 24, "humidityMin": 0, "rainBoost": false },
+    "placeKeywords": ["공원", "산", "학교", "아파트", "주택", "옥상", "창고"],
+    "reasons": [
+      "여름부터 가을까지 둥지 규모가 커지며 신고 가능성이 증가합니다.",
+      "건물 외벽, 처마, 창고 주변은 둥지 확인이 필요한 장소입니다."
+    ],
+    "sources": [
+      "https://www.cdc.gov/niosh/outdoor-workers/about/bees-wasps-hornets.html"
+    ]
+  },
+  "cockroach": {
+    "name": "바퀴벌레",
+    "seasonMonths": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    "weatherRules": { "tempMin": 20, "humidityMin": 55, "rainBoost": false },
+    "placeKeywords": ["역", "시장", "상가", "식당", "지하", "빌딩", "아파트", "터미널"],
+    "reasons": [
+      "따뜻하고 습한 실내, 음식물과 배수 시설 주변에서 발생 가능성이 커집니다."
+    ],
+    "sources": [
+      "https://www.epa.gov/ipm/cockroaches-and-schools"
+    ]
+  }
+}

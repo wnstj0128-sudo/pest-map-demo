@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>해충 발생 지도</title>
+  <style>
+    :root {
+      --bg: #f5f6f4;
+      --panel: #ffffff;
+      --ink: #1d2420;
+      --muted: #69736d;
+      --line: #d9dfda;
+      --soft: #f0f3f1;
+      --accent: #22685a;
+      --blue: #2f6f9f;
+      --yellow: #d69a16;
+      --red: #c74332;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      font-family: Arial, "Noto Sans KR", sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+    .app { height: 100vh; display: grid; grid-template-columns: minmax(390px, 31vw) 1fr; }
+    aside {
+      min-height: 0;
+      overflow: auto;
+      padding: 18px;
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+    }
+    .mapShell { position: relative; min-width: 0; min-height: 0; }
+    #map { position: absolute; inset: 0; background: #dde4df; }
+    .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 22px; line-height: 1.2; letter-spacing: 0; }
+    h2 { font-size: 15px; margin-bottom: 10px; letter-spacing: 0; }
+    h3 { font-size: 13px; margin-bottom: 4px; letter-spacing: 0; }
+    a { color: var(--accent); font-weight: 700; text-decoration: none; }
+    .status {
+      padding: 6px 9px;
+      border: 1px solid #cfe0d8;
+      border-radius: 999px;
+      background: #edf6f2;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .section {
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+      margin-top: 14px;
+    }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { min-width: 0; }
+    input, select, textarea, button { font: inherit; letter-spacing: 0; }
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 10px 11px;
+      background: #fbfcfb;
+      color: var(--ink);
+      outline: none;
+    }
+    textarea { min-height: 92px; resize: vertical; line-height: 1.45; }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(34, 104, 90, .14);
+    }
+    button {
+      border: 0;
+      border-radius: 7px;
+      padding: 10px 11px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button.secondary { border: 1px solid var(--line); background: #fff; color: var(--ink); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .form { display: grid; gap: 9px; }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 9px;
+      background: #fbfcfb;
+    }
+    .metric small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 3px; }
+    .metric b { font-size: 20px; }
+    .muted { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .notice {
+      margin-top: 9px;
+      padding: 9px;
+      border-radius: 7px;
+      background: #f7f2e6;
+      color: #6b5419;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .resultBox {
+      margin-top: 10px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fbfcfb;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .prob { display: grid; gap: 6px; margin-top: 8px; }
+    .bar { display: grid; grid-template-columns: 72px 1fr 42px; gap: 8px; align-items: center; }
+    .track { height: 7px; overflow: hidden; border-radius: 999px; background: #e5ebe6; }
+    .fill { height: 100%; border-radius: inherit; background: var(--accent); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 9px;
+      background: #fff;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .chip.active { color: #fff; border-color: var(--accent); background: var(--accent); }
+    .viewTabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .viewTab {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 8px 6px;
+    }
+    .viewTab.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .inlineMeta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .metaPill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 3px 7px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .signalList, .placeList { display: grid; gap: 8px; margin-top: 10px; }
+    .signal, .placeItem {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 10px;
+      background: #fff;
+      color: var(--ink);
+      text-align: left;
+    }
+    .placeItem { cursor: pointer; }
+    .placeItem:hover { border-color: #b8c9c0; background: #fbfcfb; }
+    .signalTop, .placeTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 999px;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge.low { background: var(--blue); }
+    .badge.medium { background: var(--yellow); color: #201806; }
+    .badge.high { background: var(--red); }
+    .evidence { margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .evidence div + div { margin-top: 3px; }
+    .filters { display: grid; grid-template-columns: 1fr 128px; gap: 8px; margin-top: 10px; }
+    .pin {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+      box-shadow: 0 6px 14px rgba(0,0,0,.22);
+      transform: translate(-50%, -50%);
+      user-select: none;
+      cursor: pointer;
+    }
+    .pin.low { background: var(--blue); }
+    .pin.medium { background: var(--yellow); color: #201806; }
+    .pin.high { background: var(--red); }
+    .pin.forecast { border-style: dashed; }
+    .legend {
+      position: absolute;
+      left: 18px;
+      bottom: 18px;
+      z-index: 2;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      padding: 9px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: rgba(255,255,255,.94);
+      box-shadow: 0 10px 24px rgba(29,36,32,.12);
+    }
+    .legend span { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; }
+    .info { min-width: 240px; max-width: 320px; padding: 10px; line-height: 1.45; }
+    .info b { display: block; margin-bottom: 5px; }
+    .info small { display: block; color: #5e6862; margin-top: 4px; }
+    @media(max-width: 820px) {
+      body { overflow: auto; height: auto; }
+      .app { height: auto; grid-template-columns: 1fr; }
+      .mapShell { height: 62vh; }
+      .filters { grid-template-columns: 1fr; }
+      .viewTabs { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <div class="header">
+        <div>
+          <h1>해충 발생 지도</h1>
+          <p class="muted">관측 신호와 7일 예측을 함께 표시합니다.</p>
+        </div>
+        <span id="mapStatus" class="status">준비 중</span>
+      </div>
+
+      <section>
+        <h2>신고 입력</h2>
+        <div class="form">
+          <textarea id="reportText" placeholder="예: 코엑스 지하에서 바퀴벌레를 봤습니다."></textarea>
+          <div class="row">
+            <button id="predictBtn">분석</button>
+            <a href="/review.html">승인 관리</a>
+          </div>
+        </div>
+        <div id="predictionBox" class="resultBox">문장을 입력하면 해충 분류, 장소 확인, 신고 가능 여부가 표시됩니다.</div>
+      </section>
+
+      <section class="section">
+        <h2>예측 신호</h2>
+        <div class="summary">
+          <div class="metric"><small>장소</small><b id="placeCount">0</b></div>
+          <div class="metric"><small>신호</small><b id="reportCount">0</b></div>
+          <div class="metric"><small>높음</small><b id="highCount">0</b></div>
+        </div>
+        <div id="sourceStatus" class="notice">데이터 출처 확인 중</div>
+        <div id="agentSummary" class="signalList"></div>
+      </section>
+
+      <section class="section">
+        <h2>지도 목록</h2>
+        <div id="viewTabs" class="viewTabs">
+          <button class="viewTab active" data-view="all">전체</button>
+          <button class="viewTab" data-view="current">현재</button>
+          <button class="viewTab" data-view="forecast">7일 예측</button>
+        </div>
+        <div class="filters">
+          <input id="searchInput" type="search" placeholder="장소 검색" autocomplete="off" />
+          <select id="sortSelect">
+            <option value="severity">위험도순</option>
+            <option value="count">신호 많은 순</option>
+            <option value="location">장소명순</option>
+          </select>
+        </div>
+        <div id="pestChips" class="chips"></div>
+        <div id="locationList" class="placeList"></div>
+      </section>
+    </aside>
+
+    <section class="mapShell">
+      <div id="map"></div>
+      <div class="legend">
+        <span><i class="dot" style="background:#2f6f9f"></i>관찰</span>
+        <span><i class="dot" style="background:#d69a16"></i>주의</span>
+        <span><i class="dot" style="background:#c74332"></i>높음</span>
+        <span>점선 테두리: 7일 예측</span>
+      </div>
+    </section>
+  </div>
+
+  <script src="./kakao.config.local.js"></script>
+  <script>
+    const PEST_LABELS = { mosquito:"모기", tick:"진드기", bedbug:"빈대", lovebug:"러브버그", wasp:"말벌", cockroach:"바퀴벌레", none:"해충 아님" };
+    const state = { map:null, clusterer:null, places:null, infoWindow:null, markers:[], overlays:[], locations:[], visibleLocations:[], reports:[], agent:null, lastPrediction:null, lastResolvedPlace:null, selectedPest:"all", view:"all", search:"", sort:"severity", renderHandle:0 };
+    const $ = (selector) => document.querySelector(selector);
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+    const api = async (path, options = {}) => {
+      const response = await fetch(path, { headers:{ "Content-Type":"application/json" }, ...options });
+      if (!response.ok) throw new Error(await response.text());
+      return response.json();
+    };
+    const setStatus = (text) => { $("#mapStatus").textContent = text; };
+    const levelClass = (level) => level === "높음" ? "high" : level === "중간" || level === "주의" ? "medium" : "low";
+    const isForecastReport = (report) => report?.source === "agent" || Boolean(report?.agent);
+    const sourceLabel = (report) => isForecastReport(report) ? "7일 예측" : report?.source === "user" ? "사용자 신고" : report?.source === "public-data" ? "공공데이터" : "뉴스/SNS";
+    const friendlyStatus = (value) => {
+      const text = String(value || "disabled");
+      if (text.includes("401") || text.includes("Unauthorized")) return "권한 확인 필요";
+      if (text.startsWith("error:")) return "확인 필요";
+      return text;
+    };
+    const visibleReports = () => state.reports.filter((report) => {
+      if (state.view === "forecast") return isForecastReport(report);
+      if (state.view === "current") return !isForecastReport(report);
+      return true;
+    });
+
+    function aggregateClientReports(reports) {
+      const buckets = new Map();
+      reports.forEach((report) => {
+        const coords = report.coords;
+        if (!Array.isArray(coords) || coords.length < 2) return;
+        const location = report.location || "위치 미확인";
+        if (!buckets.has(location)) {
+          buckets.set(location, {
+            location,
+            lat: Number(coords[0]),
+            lng: Number(coords[1]),
+            total: 0,
+            severity: 0,
+            pests: {},
+            reports: [],
+          });
+        }
+        const bucket = buckets.get(location);
+        const label = report.pest_label || "none";
+        const confidence = Number(report.confidence || 0.5);
+        bucket.total += 1;
+        bucket.severity += Math.max(1, Math.round(confidence * 3));
+        bucket.pests[label] = (bucket.pests[label] || 0) + 1;
+        bucket.reports.push(report);
+      });
+      return [...buckets.values()].map((bucket) => ({
+        ...bucket,
+        dominantPest: Object.keys(bucket.pests).sort((a, b) => bucket.pests[b] - bucket.pests[a])[0],
+        level: bucket.severity >= 8 ? "높음" : bucket.severity >= 4 ? "중간" : "낮음",
+      })).sort((a, b) => b.severity - a.severity);
+    }
+
+    function loadKakaoSdk() {
+      return new Promise((resolve, reject) => {
+        const key = window.KAKAO_MAP_CONFIG && window.KAKAO_MAP_CONFIG.javascriptKey;
+        if (!key || key === "YOUR_KAKAO_JAVASCRIPT_KEY") return reject(new Error("kakao.config.local.js에 JavaScript 키가 없습니다."));
+        const script = document.createElement("script");
+        script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false&libraries=clusterer,services`;
+        script.async = true;
+        script.onload = () => kakao.maps.load(resolve);
+        script.onerror = () => reject(new Error("Kakao Maps SDK 로드 실패"));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function loadData() {
+      try {
+        const data = await api("/api/reports?compact=1");
+        state.reports = data.reports || [];
+        state.locations = data.locations || [];
+        renderSource(data.publicData);
+        renderChips();
+        scheduleRender();
+        loadAgentSummary();
+      } catch (error) {
+        $("#sourceStatus").textContent = `데이터를 불러오지 못했습니다: ${friendlyStatus(error.message)}`;
+        $("#locationList").innerHTML = `<div class="signal"><b>지도 데이터를 불러오지 못했습니다.</b><div class="muted">${escapeHtml(friendlyStatus(error.message))}</div></div>`;
+      }
+    }
+
+    async function loadAgentSummary() {
+      try {
+        const agent = await api("/api/agent-summary");
+        state.agent = agent;
+        renderAgentSummary(agent);
+      } catch (error) {
+        $("#agentSummary").innerHTML = `<div class="signal"><b>예측 신호 확인 실패</b><div class="muted">${escapeHtml(error.message)}</div></div>`;
+      }
+    }
+
+    function renderAgentSummary(agent) {
+      const status = agent.status || {};
+      const validation = agent.modelValidation || {};
+      const algorithm = validation.algorithm || {};
+      const accuracy = Math.round((validation.accuracy || 0) * 100);
+      const trainingAccuracy = Math.round((validation.trainingMetrics?.validation?.accuracy || 0) * 100);
+      const handledCount = (validation.examples || []).filter((item) => item.handledInput).length;
+      const topSignals = (agent.signals || []).slice(0, 4);
+      const searchText = String(status.naverSearch || "");
+      const authHint = searchText.includes("401") || searchText.includes("Unauthorized")
+        ? `<div class="notice">네이버 검색 API 권한이 꺼져 있습니다. 데이터랩 추세와 로컬 기상자료는 반영 중입니다.</div>`
+        : "";
+      const rows = topSignals.map((signal) => {
+        const forecast = signal.forecast || {};
+        const evidence = (signal.evidence || []).slice(0, 3).map((item) => `<div>${escapeHtml(item.title)} · ${escapeHtml(item.detail || "")}</div>`).join("");
+        return `<div class="signal">
+          <div class="signalTop">
+            <h3>${escapeHtml(signal.location)} · ${escapeHtml(signal.pestName)}</h3>
+            <span class="badge ${levelClass(forecast.level)}">${escapeHtml(forecast.level || "관찰")} ${forecast.score ?? signal.risk}</span>
+          </div>
+          <div class="muted">7일 예측 · 모델 ${Math.round((signal.model?.topPrediction?.probability || 0) * 100)}% · 추세 ${signal.trend?.growth ?? 0}</div>
+          <div class="evidence">${evidence}</div>
+        </div>`;
+      }).join("");
+      $("#agentSummary").innerHTML = `
+        ${authHint}
+        <div class="signal">
+          <div class="signalTop"><h3>모델 진단</h3><span class="badge low">정확도 ${accuracy}%</span></div>
+          <div class="muted">${escapeHtml(algorithm.model || "텍스트 분류 모델")} · ${escapeHtml(algorithm.preprocessing || "전처리 적용")} · ${escapeHtml(algorithm.postprocessing || "검증 적용")}</div>
+          <div class="inlineMeta">
+            <span class="metaPill">기능 테스트 ${validation.correct || 0}/${validation.total || 0}</span>
+            ${trainingAccuracy ? `<span class="metaPill">검증 정확도 ${trainingAccuracy}%</span>` : ""}
+            <span class="metaPill">오타/영어 ${handledCount}건 포함</span>
+            <span class="metaPill">예측 ${agent.forecastLimitPerLocation || 2}개/장소</span>
+          </div>
+          <div class="muted" style="margin-top:6px">검색 ${escapeHtml(friendlyStatus(status.naverSearch))} · 데이터랩 ${escapeHtml(friendlyStatus(status.naverDatalab))} · 기상자료 ${escapeHtml(friendlyStatus(status.weatherData))}</div>
+        </div>
+        ${rows || `<div class="signal"><b>예측 신호 없음</b><div class="muted">수집 데이터가 들어오면 이곳에 근거가 표시됩니다.</div></div>`}`;
+    }
+
+    function renderSource(status) {
+      const user = state.reports.filter((r) => r.source === "user").length;
+      const publicCount = state.reports.filter((r) => r.source === "public-data").length;
+      const agent = state.reports.filter((r) => r.source === "agent").length;
+      const social = state.reports.filter((r) => !["user", "public-data", "agent"].includes(r.source)).length;
+      $("#sourceStatus").textContent = `공공데이터 ${publicCount}건 · 뉴스/SNS ${social}건 · 예측 ${agent}건 · 사용자 ${user}건${status?.error ? " · " + friendlyStatus(status.error) : ""}`;
+    }
+
+    function filteredLocations() {
+      const q = state.search.trim().toLowerCase();
+      const baseLocations = aggregateClientReports(visibleReports());
+      return baseLocations.filter((item) => {
+        const pestMatch = state.selectedPest === "all" || item.pests[state.selectedPest];
+        const searchMatch = !q || item.location.toLowerCase().includes(q);
+        return pestMatch && searchMatch;
+      }).sort((a,b) => state.sort === "location" ? a.location.localeCompare(b.location, "ko") : state.sort === "count" ? b.total - a.total : b.severity - a.severity);
+    }
+
+    function createMarker(location) {
+      const forecastClass = location.reports.every(isForecastReport) ? "forecast" : "";
+      const content = `<div class="pin ${levelClass(location.level)} ${forecastClass}" onclick="window.__showLocation('${encodeURIComponent(location.location)}')">${location.severity}</div>`;
+      const position = new kakao.maps.LatLng(location.lat, location.lng);
+      const overlay = new kakao.maps.CustomOverlay({ position, content, yAnchor: .5, zIndex: 3 });
+      const marker = new kakao.maps.Marker({ position, title: location.location });
+      kakao.maps.event.addListener(marker, "click", () => showInfo(location));
+      return { marker, overlay };
+    }
+
+    window.__showLocation = (encoded) => {
+      const location = state.visibleLocations.find((item) => item.location === decodeURIComponent(encoded));
+      if (location) showInfo(location);
+    };
+
+    function showInfo(location) {
+      const pests = Object.entries(location.pests).sort((a,b) => b[1] - a[1]).map(([pest,count]) => `${PEST_LABELS[pest] || pest} ${count}건`).join(", ");
+      const evidence = location.reports.flatMap((report) => report.evidence || []).slice(0, 3).map((item) => `<small>${escapeHtml(item.title)} · ${escapeHtml(item.detail || "")}</small>`).join("");
+      const recent = location.reports.slice(0, 2).map((report) => `<small>${escapeHtml(sourceLabel(report))} · ${escapeHtml(report.text)}</small>`).join("");
+      const forecastOnly = location.reports.every(isForecastReport) ? " · 예측" : "";
+      const html = `<div class="info"><b>${escapeHtml(location.location)} · ${escapeHtml(location.level)}${forecastOnly}</b>${escapeHtml(pests)}<small>위험도 ${location.severity}, 신호 ${location.total}건</small>${evidence || recent}</div>`;
+      state.infoWindow.setContent(html);
+      state.infoWindow.open(state.map, new kakao.maps.Marker({ position: new kakao.maps.LatLng(location.lat, location.lng) }));
+      state.map.panTo(new kakao.maps.LatLng(location.lat, location.lng));
+    }
+
+    function scheduleRender() {
+      if (state.renderHandle) cancelAnimationFrame(state.renderHandle);
+      state.renderHandle = requestAnimationFrame(render);
+    }
+
+    function render() {
+      const locations = filteredLocations();
+      state.visibleLocations = locations;
+      if (state.map && state.clusterer) {
+        state.clusterer.clear();
+        state.overlays.forEach((overlay) => overlay.setMap(null));
+        state.markers = [];
+        state.overlays = [];
+        const bounds = new kakao.maps.LatLngBounds();
+        locations.forEach((location) => {
+          const { marker, overlay } = createMarker(location);
+          state.markers.push(marker);
+          state.overlays.push(overlay);
+          overlay.setMap(state.map);
+          bounds.extend(marker.getPosition());
+        });
+        state.clusterer.addMarkers(state.markers);
+        if (locations.length) state.map.setBounds(bounds, 36, 36, 36, 36);
+      }
+      $("#placeCount").textContent = String(locations.length);
+      $("#reportCount").textContent = String(locations.reduce((sum, item) => sum + item.total, 0));
+      $("#highCount").textContent = String(locations.filter((item) => item.level === "높음").length);
+      renderViewTabs();
+      renderList(locations);
+    }
+
+    function renderList(locations) {
+      $("#locationList").innerHTML = locations.map((item) => {
+        const details = Object.entries(item.pests).sort((a,b) => b[1] - a[1]).map(([pest,count]) => `${PEST_LABELS[pest] || pest} ${count}`).join(" · ");
+        const evidence = item.reports.flatMap((report) => report.evidence || []).slice(0, 1)[0];
+        const forecastOnly = item.reports.every(isForecastReport) ? `<span class="metaPill">7일 예측</span>` : "";
+        return `<button class="placeItem" data-location="${escapeHtml(item.location)}">
+          <div class="placeTop"><h3>${escapeHtml(item.location)}</h3><span class="badge ${levelClass(item.level)}">${escapeHtml(item.level)} ${item.severity}</span></div>
+          <div class="muted">${escapeHtml(details)} · 신호 ${item.total}건</div>
+          ${forecastOnly ? `<div class="inlineMeta">${forecastOnly}</div>` : ""}
+          ${evidence ? `<div class="evidence"><div>${escapeHtml(evidence.title)} · ${escapeHtml(evidence.detail || "")}</div></div>` : ""}
+        </button>`;
+      }).join("") || `<div class="signal"><b>표시할 신호가 없습니다.</b><div class="muted">검색 조건을 바꾸거나 데이터를 새로 수집하세요.</div></div>`;
+      document.querySelectorAll("[data-location]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const target = state.visibleLocations.find((item) => item.location === button.dataset.location);
+          if (target && state.map) showInfo(target);
+        });
+      });
+    }
+
+    function renderChips() {
+      const locations = aggregateClientReports(visibleReports());
+      const counts = locations.reduce((acc, item) => {
+        Object.entries(item.pests).forEach(([pest,count]) => { acc[pest] = (acc[pest] || 0) + count; });
+        return acc;
+      }, {});
+      const chips = [["all","전체"]].concat(Object.keys(PEST_LABELS).filter((key) => key !== "none").map((key) => [key, PEST_LABELS[key]]));
+      $("#pestChips").innerHTML = chips.map(([key,label]) => {
+        const count = key === "all" ? locations.reduce((sum,item) => sum + item.total, 0) : (counts[key] || 0);
+        return `<button class="chip ${key === state.selectedPest ? "active" : ""}" data-pest="${key}">${label} ${count}</button>`;
+      }).join("");
+      document.querySelectorAll("[data-pest]").forEach((button) => {
+        button.addEventListener("click", () => { state.selectedPest = button.dataset.pest; renderChips(); scheduleRender(); });
+      });
+    }
+
+    function renderViewTabs() {
+      document.querySelectorAll("[data-view]").forEach((button) => {
+        button.classList.toggle("active", button.dataset.view === state.view);
+      });
+    }
+
+    function renderPrediction(payload, place = state.lastResolvedPlace) {
+      state.lastPrediction = payload;
+      const top = payload.topPrediction;
+      const analysis = payload.inputAnalysis || {};
+      const corrected = analysis.correctedText || payload.normalizedText;
+      const keyword = payload.keywordLabel ? (PEST_LABELS[payload.keywordLabel] || payload.keywordLabel) : "없음";
+      const handled = analysis.handledTyposSpacingEnglish ? "오타/띄어쓰기/영어 보정" : "원문 기준";
+      const checks = payload.verification?.checks || {};
+      const checkText = [
+        checks.hasLocation ? "위치 확인" : "위치 확인 필요",
+        checks.modelMatchesKeyword ? "모델-키워드 일치" : "모델-키워드 불일치",
+        checks.highEnoughConfidence ? "확률 기준 통과" : "확률 낮음",
+      ].join(" · ");
+      const bars = payload.predictions.map((prediction) => {
+        const pct = Math.round(prediction.probability * 100);
+        return `<div class="bar"><span>${escapeHtml(prediction.name)}</span><div class="track"><div class="fill" style="width:${pct}%"></div></div><b>${pct}%</b></div>`;
+      }).join("");
+      const placeLine = place?.location
+        ? `장소 확인: ${escapeHtml(place.location)}`
+        : `장소 확인: ${escapeHtml(payload.verification.location)}`;
+      $("#predictionBox").innerHTML = `
+        <b>${escapeHtml(top.name)} ${Math.round(top.probability * 100)}%</b>
+        <div class="muted">보정 문장: ${escapeHtml(corrected)}<br>전처리: ${escapeHtml(payload.normalizedText)}<br>${placeLine} · ${escapeHtml(payload.verification.decision)}</div>
+        <div class="inlineMeta">
+          <span class="metaPill">${escapeHtml(handled)}</span>
+          <span class="metaPill">키워드 ${escapeHtml(keyword)}</span>
+          <span class="metaPill">${escapeHtml(checkText)}</span>
+        </div>
+        <div class="prob">${bars}</div>
+        <button id="submitReportBtn" style="margin-top:10px" ${top.label === "none" ? "disabled" : ""}>신고 접수</button>`;
+      $("#submitReportBtn")?.addEventListener("click", submitReport);
+    }
+
+    async function predictReport() {
+      const text = $("#reportText").value.trim();
+      if (!text) return;
+      const button = $("#predictBtn");
+      button.disabled = true;
+      $("#predictionBox").textContent = "문장을 분석하는 중입니다.";
+      try {
+        const payload = await api("/api/predict", { method:"POST", body: JSON.stringify({ text }) });
+        state.lastPrediction = payload;
+        state.lastResolvedPlace = await resolveReportPlace(text);
+        renderPrediction(payload, state.lastResolvedPlace);
+      } catch (error) {
+        $("#predictionBox").innerHTML = `<b>분석 실패</b><div class="muted">${escapeHtml(friendlyStatus(error.message))}</div>`;
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function locationCandidates(text) {
+      const combined = [text, state.lastPrediction?.normalizedText, state.lastPrediction?.inputAnalysis?.correctedText].filter(Boolean).join(" ");
+      const suffixMatches = combined.match(/[가-힣A-Za-z0-9·().-]+(?:역|공원|시장|학교|대학교|병원|구청|시청|터미널|빌딩|타워|몰|센터|캠퍼스|아파트|마트|백화점|호텔|모텔|극장|도서관|체육관|경기장|광장|거리|로|길)/g) || [];
+      const cleaned = combined
+        .replace(/(mosquito|tick|ticks|bedbug|bed bug|lovebug|love bug|wasp|hornet|cockroach|cockroaches|roach|roaches|모기|진드기|빈대|베드버그|러브버그|말벌|벌집|바퀴벌레|바퀴벌래|바퀴 벌레|해충|있습니다|있어요|봤습니다|봤어요|많습니다|많아요|출현|발견|신고|때문에|너무|근처|주변|지하|에서|에는|에게|으로|로|에|가|이|을|를|은|는|도|만|과|와)/gi, " ")
+        .replace(/[.,!?;:()[\]{}"']/g, " ")
+        .trim();
+      const tokens = cleaned.split(/\s+/).filter((word) => word.length >= 2 && !["오늘", "방금", "정도"].includes(word));
+      const predicted = state.lastPrediction?.verification?.location;
+      const candidates = predicted && predicted !== "위치 미확인" ? [predicted] : [];
+      return [...new Set([...candidates, ...suffixMatches, ...tokens, cleaned].filter(Boolean))].slice(0, 7);
+    }
+
+    function searchPlace(keyword) {
+      return new Promise((resolve) => {
+        if (!state.places || !keyword) return resolve(null);
+        state.places.keywordSearch(keyword, (results, status) => {
+          if (status !== kakao.maps.services.Status.OK || !results.length) return resolve(null);
+          const place = results[0];
+          resolve({
+            location: place.place_name || keyword,
+            coords: [Number(place.y), Number(place.x)],
+            place: { name: place.place_name, address: place.road_address_name || place.address_name, category: place.category_name }
+          });
+        }, { size: 1 });
+      });
+    }
+
+    async function resolveReportPlace(text) {
+      for (const candidate of locationCandidates(text)) {
+        const found = await searchPlace(candidate);
+        if (found) return found;
+      }
+      return {};
+    }
+
+    async function submitReport() {
+      const text = $("#reportText").value.trim();
+      if (!text) return;
+      const button = $("#submitReportBtn");
+      if (button) button.disabled = true;
+      try {
+        if (!state.lastPrediction || state.lastPrediction.text !== text) await predictReport();
+        const place = state.lastResolvedPlace || await resolveReportPlace(text);
+        await api("/api/reports", { method:"POST", body: JSON.stringify({ text, ...place }) });
+        $("#predictionBox").innerHTML = `<b>신고가 접수되었습니다.</b><div class="muted">승인 관리에서 확인하면 지도에 반영됩니다.</div>`;
+        $("#reportText").value = "";
+        state.lastPrediction = null;
+        state.lastResolvedPlace = null;
+        await loadData();
+      } catch (error) {
+        $("#predictionBox").innerHTML = `<b>신고 실패</b><div class="muted">${escapeHtml(friendlyStatus(error.message))}</div>`;
+        if (button) button.disabled = false;
+      }
+    }
+
+    function bindControls() {
+      let searchTimer = 0;
+      $("#searchInput").addEventListener("input", (event) => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => { state.search = event.target.value; scheduleRender(); }, 120);
+      });
+      $("#sortSelect").addEventListener("change", (event) => { state.sort = event.target.value; scheduleRender(); });
+      $("#predictBtn").addEventListener("click", predictReport);
+      document.querySelectorAll("[data-view]").forEach((button) => {
+        button.addEventListener("click", () => {
+          state.view = button.dataset.view;
+          renderChips();
+          renderViewTabs();
+          scheduleRender();
+        });
+      });
+    }
+
+    function showMapLoadError(error) {
+      setStatus("목록 모드");
+      $("#map").innerHTML = `<div style="height:100%;display:grid;place-items:center;padding:24px;text-align:center;color:#5e6862"><div><h2 style="margin:0 0 10px;color:#1d2420">지도를 불러오지 못했습니다</h2><p style="margin:0;line-height:1.6">${escapeHtml(error.message)}</p><p style="margin:10px 0 0;line-height:1.6">Kakao Developers Web 플랫폼에 ${location.origin} 주소를 확인하세요.</p></div></div>`;
+    }
+
+    async function boot() {
+      bindControls();
+      try {
+        await loadKakaoSdk();
+        state.map = new kakao.maps.Map($("#map"), { center: new kakao.maps.LatLng(37.5665, 126.9780), level: 9 });
+        state.places = new kakao.maps.services.Places();
+        state.clusterer = new kakao.maps.MarkerClusterer({ map: state.map, averageCenter: true, minLevel: 6, calculator: [4, 8, 12] });
+        state.infoWindow = new kakao.maps.InfoWindow({ removable: true });
+        setStatus("지도 실행 중");
+      } catch (error) {
+        showMapLoadError(error);
+      }
+      await loadData();
+    }
+    boot();
+  </script>
+</body>
+</html>

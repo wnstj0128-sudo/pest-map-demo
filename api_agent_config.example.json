@@ -1,0 +1,16 @@
+{
+  "enabled": false,
+  "naver": {
+    "clientId": "YOUR_NAVER_CLIENT_ID",
+    "clientSecret": "YOUR_NAVER_CLIENT_SECRET",
+    "searchEnabled": true,
+    "datalabEnabled": true,
+    "searchServices": ["news", "blog", "webkr"]
+  },
+  "weather": {
+    "enabled": true,
+    "source": "local"
+  },
+  "locations": ["천안", "수원역", "강남역", "서울숲", "광화문"],
+  "pests": ["모기", "진드기", "빈대", "러브버그", "말벌", "바퀴벌레"]
+}

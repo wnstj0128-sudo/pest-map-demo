@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LookUp - 보행 중 스마트폰 주의분산 감지</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: rgba(18, 25, 48, 0.86);
+      --safe: #27d17f;
+      --warn: #f7c948;
+      --danger: #ff4d4d;
+      --text: #f6f8ff;
+      --muted: #aeb8d0;
+      --line: rgba(255, 255, 255, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, Helvetica, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(62, 115, 255, 0.24), transparent 34%),
+        radial-gradient(circle at bottom right, rgba(255, 77, 77, 0.18), transparent 30%),
+        var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      padding: 28px 20px 14px;
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 48px);
+      letter-spacing: -0.04em;
+    }
+
+    header p {
+      margin: 10px auto 0;
+      max-width: 780px;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 15px;
+    }
+
+    main {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto 36px;
+      display: grid;
+      grid-template-columns: 1.45fr 0.9fr;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.28);
+      overflow: hidden;
+      backdrop-filter: blur(14px);
+    }
+
+    .videoWrap {
+      position: relative;
+      min-height: 440px;
+      background: #040712;
+    }
+
+    video, canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    .roadScene {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 34%;
+      pointer-events: none;
+      opacity: 0.72;
+      background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.72));
+    }
+
+    .crosswalk {
+      position: absolute;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      width: min(520px, 76%);
+      height: 118px;
+      border-radius: 10px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 13px;
+      opacity: 0.72;
+    }
+
+    .crosswalk span {
+      background: rgba(255, 255, 255, 0.82);
+      border-radius: 4px;
+      transform: skewX(-10deg);
+    }
+
+    .car {
+      position: absolute;
+      right: 10%;
+      bottom: 48px;
+      width: 88px;
+      height: 42px;
+      background: rgba(255, 77, 77, 0.78);
+      border-radius: 18px 20px 9px 9px;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35);
+    }
+
+    .car::before, .car::after {
+      content: "";
+      position: absolute;
+      bottom: -8px;
+      width: 18px;
+      height: 18px;
+      background: #111827;
+      border: 3px solid #9ca3af;
+      border-radius: 50%;
+    }
+
+    .car::before { left: 13px; }
+    .car::after { right: 13px; }
+
+    .bigAlert {
+      position: absolute;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(720px, calc(100% - 32px));
+      padding: 20px 22px;
+      border-radius: 20px;
+      text-align: center;
+      font-weight: 900;
+      font-size: clamp(24px, 5vw, 46px);
+      letter-spacing: -0.04em;
+      background: rgba(255, 77, 77, 0.92);
+      border: 2px solid rgba(255, 255, 255, 0.38);
+      box-shadow: 0 18px 50px rgba(255, 0, 0, 0.26);
+      display: none;
+      z-index: 10;
+      animation: pulse 0.7s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: translateX(-50%) scale(1); }
+      to { transform: translateX(-50%) scale(1.025); }
+    }
+
+    .topBadge {
+      position: absolute;
+      left: 18px;
+      bottom: 18px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      z-index: 8;
+    }
+
+    .pill {
+      padding: 9px 12px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .side {
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+      align-content: start;
+    }
+
+    .statusBox {
+      padding: 18px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.045);
+    }
+
+    .statusTitle {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .statusValue {
+      margin: 0;
+      font-size: 23px;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+    }
+
+    .safe { color: var(--safe); }
+    .warn { color: var(--warn); }
+    .danger { color: var(--danger); }
+
+    .meter {
+      height: 14px;
+      background: rgba(255, 255, 255, 0.11);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 12px;
+    }
+
+    .meter > div {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--safe), var(--warn), var(--danger));
+      transition: width 0.2s ease;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 14px;
+      padding: 13px 12px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #0b1020;
+      background: #ffffff;
+    }
+
+    button.secondary {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid var(--line);
+    }
+
+    button.dangerBtn {
+      color: #fff;
+      background: rgba(255, 77, 77, 0.88);
+    }
+
+    .log {
+      max-height: 175px;
+      overflow: auto;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.24);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    footer {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto 28px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+      .videoWrap { min-height: 520px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>LookUp</h1>
+    <p>카메라로 고개 숙임과 눈 감김을 감지하고, GPS 기준 도로·횡단보도 근처에서만 “전방을 주시하세요” 또는 “눈을 뜨세요” 경고를 띄우는 웹 기반 안전 알림 시뮬레이터</p>
+  </header>
+
+  <main>
+    <section class="card videoWrap">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="canvas"></canvas>
+      <div class="roadScene">
+        <div class="crosswalk">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="car"></div>
+      </div>
+      <div id="bigAlert" class="bigAlert">전방을 주시하세요!</div>
+      <div class="topBadge">
+        <div id="cameraBadge" class="pill">카메라 대기 중</div>
+        <div id="gpsBadge" class="pill">GPS 대기 중</div>
+        <div id="zoneBadge" class="pill">위험구역 확인 전</div>
+      </div>
+    </section>
+
+    <aside class="card side">
+      <div class="statusBox">
+        <p class="statusTitle">현재 상태</p>
+        <p id="mainStatus" class="statusValue safe">시작 버튼을 누르세요</p>
+      </div>
+
+      <div class="statusBox">
+        <p class="statusTitle">고개 숙임 판정</p>
+        <p id="headStatus" class="statusValue">-</p>
+        <div class="meter"><div id="headMeter"></div></div>
+      </div>
+
+      <div class="statusBox">
+        <p class="statusTitle">눈 감김 판정</p>
+        <p id="eyeStatus" class="statusValue">-</p>
+        <div class="meter"><div id="eyeMeter"></div></div>
+      </div>
+
+      <div class="statusBox">
+        <p class="statusTitle">GPS 위험구역 판정</p>
+        <p id="geoStatus" class="statusValue">-</p>
+        <p id="geoDetail" class="small">위치 권한을 허용하면 주변 도로·횡단보도 데이터를 확인합니다.</p>
+      </div>
+
+      <div class="statusBox">
+        <p class="statusTitle">주의분산 감지 횟수</p>
+        <p id="countStatus" class="statusValue">0회</p>
+      </div>
+
+      <div class="controls">
+        <button id="startBtn">시작</button>
+        <button id="soundBtn" class="secondary">소리 켜기</button>
+        <button id="demoZoneBtn" class="secondary">위험구역 데모 OFF</button>
+        <button id="resetBtn" class="dangerBtn">초기화</button>
+      </div>
+
+      <div class="statusBox">
+        <p class="statusTitle">로그</p>
+        <div id="log" class="log">대기 중...</div>
+      </div>
+
+      <p class="small">주의: 이 프로젝트는 경진대회·교육용 시제품입니다. 실제 보행 안전장치로 사용하면 안 됩니다. GPS 오차와 지도 데이터 누락이 있을 수 있습니다.</p>
+    </aside>
+  </main>
+
+  <footer>
+    실행 조건: 카메라와 위치 권한이 필요합니다. 위치 기능은 HTTPS 또는 localhost 환경에서 안정적으로 동작합니다. 로컬 파일로 열었을 때 GPS가 막히면 VS Code Live Server, GitHub Pages, Netlify 같은 HTTPS 환경에서 실행하세요.
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const mainStatus = document.getElementById('mainStatus');
+    const headStatus = document.getElementById('headStatus');
+    const geoStatus = document.getElementById('geoStatus');
+    const eyeStatus = document.getElementById('eyeStatus');
+    const geoDetail = document.getElementById('geoDetail');
+    const countStatus = document.getElementById('countStatus');
+    const headMeter = document.getElementById('headMeter');
+    const eyeMeter = document.getElementById('eyeMeter');
+    const bigAlert = document.getElementById('bigAlert');
+    const logBox = document.getElementById('log');
+    const cameraBadge = document.getElementById('cameraBadge');
+    const gpsBadge = document.getElementById('gpsBadge');
+    const zoneBadge = document.getElementById('zoneBadge');
+
+    const startBtn = document.getElementById('startBtn');
+    const soundBtn = document.getElementById('soundBtn');
+    const demoZoneBtn = document.getElementById('demoZoneBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    const WARNING_SECONDS = 2.5;
+    const EYE_CLOSED_SECONDS = 0.8;
+    const ROAD_RADIUS_M = 35;
+    const OVERPASS_COOLDOWN_MS = 15000;
+
+    let faceMesh = null;
+    let camera = null;
+    let started = false;
+    let headDownStart = null;
+    let eyeClosedStart = null;
+    let lastWarning = false;
+    let lastEyeWarning = false;
+    let warningCount = 0;
+    let soundEnabled = false;
+    let demoRiskZone = false;
+    let gpsRiskZone = false;
+    let lastOverpassAt = 0;
+    let watchId = null;
+    let currentPositionText = '위치 확인 전';
+
+    function log(message) {
+      const now = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+      logBox.textContent = `[${now}] ${message}\n` + logBox.textContent;
+    }
+
+    function setStatus(el, text, className) {
+      el.textContent = text;
+      el.className = 'statusValue ' + (className || '');
+    }
+
+    function beep() {
+      if (!soundEnabled) return;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      const audioCtx = new AudioContext();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 880;
+      gain.gain.value = 0.12;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      setTimeout(() => {
+        osc.stop();
+        audioCtx.close();
+      }, 260);
+    }
+
+    function getRiskZone() {
+      return demoRiskZone || gpsRiskZone;
+    }
+
+    function updateZoneUI() {
+      const risk = getRiskZone();
+      if (risk) {
+        setStatus(geoStatus, demoRiskZone ? '위험구역 데모 적용 중' : '도로·횡단보도 근처', 'danger');
+        zoneBadge.textContent = '경고 활성 구간';
+        zoneBadge.style.borderColor = 'rgba(255,77,77,0.75)';
+      } else {
+        setStatus(geoStatus, '위험구역 아님', 'safe');
+        zoneBadge.textContent = '일반 구간';
+        zoneBadge.style.borderColor = 'rgba(255,255,255,0.18)';
+      }
+    }
+
+    function drawLandmarks(landmarks) {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(video, 0, 0, w, h);
+
+      // 핵심 포인트만 표시: 이마, 코, 턱, 양쪽 눈 주변
+      const points = [10, 1, 152, 33, 133, 145, 159, 263, 362, 374, 386, 13];
+      ctx.fillStyle = '#27d17f';
+      for (const idx of points) {
+        const p = landmarks[idx];
+        if (!p) continue;
+        ctx.beginPath();
+        ctx.arc(p.x * w, p.y * h, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const forehead = landmarks[10];
+      const nose = landmarks[1];
+      const chin = landmarks[152];
+      if (forehead && nose && chin) {
+        ctx.strokeStyle = '#f7c948';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(forehead.x * w, forehead.y * h);
+        ctx.lineTo(nose.x * w, nose.y * h);
+        ctx.lineTo(chin.x * w, chin.y * h);
+        ctx.stroke();
+      }
+    }
+
+    function estimateHeadDown(landmarks) {
+      const forehead = landmarks[10];
+      const nose = landmarks[1];
+      const chin = landmarks[152];
+      const leftEye = landmarks[33];
+      const rightEye = landmarks[263];
+      const upperLip = landmarks[13];
+
+      if (!forehead || !nose || !chin || !leftEye || !rightEye || !upperLip) {
+        return { isDown: false, score: 0, ratio: 0 };
+      }
+
+      const faceHeight = Math.max(0.001, chin.y - forehead.y);
+      const eyeY = (leftEye.y + rightEye.y) / 2;
+
+      // 점수 1: 코가 눈보다 아래로 얼마나 내려가 있는지
+      const noseEyeRatio = (nose.y - eyeY) / faceHeight;
+
+      // 점수 2: 코-입 간격이 얼굴 세로 길이 대비 커지면 아래쪽 응시 가능성이 올라감
+      const noseMouthRatio = (upperLip.y - nose.y) / faceHeight;
+
+      // 보정 점수. 사람·카메라 각도마다 다르므로 발표 시 조정 가능.
+      const raw = (noseEyeRatio * 0.72) + (noseMouthRatio * 0.28);
+      const score = Math.max(0, Math.min(100, Math.round((raw - 0.23) / 0.18 * 100)));
+
+      return {
+        isDown: score >= 65,
+        score,
+        ratio: raw
+      };
+    }
+
+    function distance2D(a, b) {
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    function estimateEyeClosed(landmarks) {
+      // MediaPipe FaceMesh 눈 랜드마크 기반 Eye Aspect Ratio(EAR) 방식.
+      // 값이 낮을수록 눈꺼풀이 닫힌 상태에 가깝다.
+      const leftOuter = landmarks[33];
+      const leftInner = landmarks[133];
+      const leftUpper = landmarks[159];
+      const leftLower = landmarks[145];
+      const rightOuter = landmarks[263];
+      const rightInner = landmarks[362];
+      const rightUpper = landmarks[386];
+      const rightLower = landmarks[374];
+
+      if (!leftOuter || !leftInner || !leftUpper || !leftLower || !rightOuter || !rightInner || !rightUpper || !rightLower) {
+        return { isClosed: false, score: 0, ratio: 1 };
+      }
+
+      const leftWidth = Math.max(0.001, distance2D(leftOuter, leftInner));
+      const rightWidth = Math.max(0.001, distance2D(rightOuter, rightInner));
+      const leftOpen = distance2D(leftUpper, leftLower) / leftWidth;
+      const rightOpen = distance2D(rightUpper, rightLower) / rightWidth;
+      const ear = (leftOpen + rightOpen) / 2;
+
+      // 일반적으로 EAR이 낮아지면 눈 감김 가능성이 커진다.
+      // 카메라 위치와 얼굴 각도에 따라 EYE_CLOSE_THRESHOLD 조정 가능.
+      const score = Math.max(0, Math.min(100, Math.round((0.24 - ear) / 0.10 * 100)));
+
+      return {
+        isClosed: score >= 65,
+        score,
+        ratio: ear
+      };
+    }
+
+    function handleSafetyState(isDown, headScore, isEyeClosed, eyeScore) {
+      headMeter.style.width = `${headScore}%`;
+      eyeMeter.style.width = `${eyeScore}%`;
+
+      if (isDown) {
+        setStatus(headStatus, `아래를 보는 중 (${headScore}점)`, 'warn');
+        if (!headDownStart) headDownStart = performance.now();
+      } else {
+        setStatus(headStatus, `정면 주시 중 (${headScore}점)`, 'safe');
+        headDownStart = null;
+        lastWarning = false;
+      }
+
+      if (isEyeClosed) {
+        setStatus(eyeStatus, `눈 감김 감지 (${eyeScore}점)`, 'warn');
+        if (!eyeClosedStart) eyeClosedStart = performance.now();
+      } else {
+        setStatus(eyeStatus, `눈 뜸 (${eyeScore}점)`, 'safe');
+        eyeClosedStart = null;
+        lastEyeWarning = false;
+      }
+
+      const headElapsed = headDownStart ? (performance.now() - headDownStart) / 1000 : 0;
+      const eyeElapsed = eyeClosedStart ? (performance.now() - eyeClosedStart) / 1000 : 0;
+      const riskZone = getRiskZone();
+      const shouldEyeWarn = isEyeClosed && riskZone && eyeElapsed >= EYE_CLOSED_SECONDS;
+      const shouldHeadWarn = isDown && riskZone && headElapsed >= WARNING_SECONDS;
+
+      if (shouldEyeWarn) {
+        setStatus(mainStatus, '눈을 뜨세요!', 'danger');
+        bigAlert.textContent = '눈을 뜨세요!';
+        bigAlert.style.display = 'block';
+        cameraBadge.textContent = '눈 감김 감지';
+
+        if (!lastEyeWarning) {
+          warningCount++;
+          countStatus.textContent = `${warningCount}회`;
+          log('위험구역에서 눈 감김 지속 → 눈 뜨기 경고 발생');
+          beep();
+        }
+        lastEyeWarning = true;
+      } else if (shouldHeadWarn) {
+        setStatus(mainStatus, '전방을 주시하세요!', 'danger');
+        bigAlert.textContent = '전방을 주시하세요!';
+        bigAlert.style.display = 'block';
+        cameraBadge.textContent = '고개 숙임 감지';
+
+        if (!lastWarning) {
+          warningCount++;
+          countStatus.textContent = `${warningCount}회`;
+          log('위험구역에서 고개 숙임 지속 → 전방 주시 경고 발생');
+          beep();
+        }
+        lastWarning = true;
+      } else if (isEyeClosed && riskZone) {
+        setStatus(mainStatus, `주의: 눈 감김 ${eyeElapsed.toFixed(1)}초`, 'warn');
+        bigAlert.style.display = 'none';
+        cameraBadge.textContent = '눈 감김 주의';
+      } else if (isDown && riskZone) {
+        setStatus(mainStatus, `주의: 고개 숙임 ${headElapsed.toFixed(1)}초`, 'warn');
+        bigAlert.style.display = 'none';
+        cameraBadge.textContent = '고개 숙임 주의';
+      } else if (isEyeClosed && !riskZone) {
+        setStatus(mainStatus, '눈 감김 감지됨 · 일반 구간', 'warn');
+        bigAlert.style.display = 'none';
+        cameraBadge.textContent = '눈 감김 감지';
+      } else if (isDown && !riskZone) {
+        setStatus(mainStatus, '고개 숙임 감지됨 · 일반 구간', 'warn');
+        bigAlert.style.display = 'none';
+        cameraBadge.textContent = '고개 숙임 감지';
+      } else {
+        setStatus(mainStatus, '안전 상태입니다', 'safe');
+        bigAlert.style.display = 'none';
+        bigAlert.textContent = '전방을 주시하세요!';
+        cameraBadge.textContent = '정면 주시';
+      }
+    }
+
+    function onFaceResults(results) {
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+
+      ctx.save();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
+
+      if (!results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0) {
+        setStatus(headStatus, '얼굴 미감지', 'warn');
+        setStatus(mainStatus, '얼굴을 카메라 중앙에 맞추세요', 'warn');
+        cameraBadge.textContent = '얼굴 미감지';
+        bigAlert.style.display = 'none';
+        headDownStart = null;
+        eyeClosedStart = null;
+        setStatus(eyeStatus, '얼굴 미감지', 'warn');
+        eyeMeter.style.width = '0%';
+        ctx.restore();
+        return;
+      }
+
+      const landmarks = results.multiFaceLandmarks[0];
+      drawLandmarks(landmarks);
+      const head = estimateHeadDown(landmarks);
+      const eye = estimateEyeClosed(landmarks);
+      handleSafetyState(head.isDown, head.score, eye.isClosed, eye.score);
+      ctx.restore();
+    }
+
+    async function startCamera() {
+      faceMesh = new FaceMesh({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+      });
+
+      faceMesh.setOptions({
+        maxNumFaces: 1,
+        refineLandmarks: true,
+        minDetectionConfidence: 0.55,
+        minTrackingConfidence: 0.55
+      });
+
+      faceMesh.onResults(onFaceResults);
+
+      camera = new Camera(video, {
+        onFrame: async () => {
+          await faceMesh.send({ image: video });
+        },
+        width: 640,
+        height: 480
+      });
+
+      await camera.start();
+      log('카메라 시작 완료');
+      cameraBadge.textContent = '카메라 실행 중';
+    }
+
+    function startGPS() {
+      if (!('geolocation' in navigator)) {
+        gpsBadge.textContent = 'GPS 미지원';
+        geoDetail.textContent = '이 브라우저는 위치 기능을 지원하지 않습니다.';
+        log('브라우저가 Geolocation API를 지원하지 않음');
+        return;
+      }
+
+      gpsBadge.textContent = 'GPS 권한 요청 중';
+
+      watchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          currentPositionText = `위도 ${latitude.toFixed(6)}, 경도 ${longitude.toFixed(6)}, 오차 약 ${Math.round(accuracy)}m`;
+          gpsBadge.textContent = `GPS 오차 ${Math.round(accuracy)}m`;
+          geoDetail.textContent = currentPositionText;
+
+          const now = Date.now();
+          if (now - lastOverpassAt > OVERPASS_COOLDOWN_MS) {
+            lastOverpassAt = now;
+            await checkRoadOrCrosswalk(latitude, longitude, accuracy);
+          }
+        },
+        (err) => {
+          gpsBadge.textContent = 'GPS 실패';
+          geoDetail.textContent = `위치 권한 거부 또는 오류: ${err.message}`;
+          log(`GPS 오류: ${err.message}`);
+          updateZoneUI();
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 4000,
+          timeout: 12000
+        }
+      );
+    }
+
+    async function checkRoadOrCrosswalk(lat, lon, accuracy) {
+      // GPS 오차가 너무 크면 판정 신뢰도가 떨어지므로 반경을 조금 키운다.
+      const radius = Math.max(ROAD_RADIUS_M, Math.min(80, Math.round(accuracy || ROAD_RADIUS_M)));
+
+      const query = `
+        [out:json][timeout:8];
+        (
+          node["highway"="crossing"](around:${radius},${lat},${lon});
+          way["highway"="crossing"](around:${radius},${lat},${lon});
+          node["crossing"](around:${radius},${lat},${lon});
+          way["crossing"](around:${radius},${lat},${lon});
+          node["highway"="traffic_signals"](around:${radius},${lat},${lon});
+          way["highway"](around:${radius},${lat},${lon});
+        );
+        out tags center 20;
+      `;
+
+      try {
+        geoDetail.textContent = `${currentPositionText}\n주변 ${radius}m 도로·횡단보도 확인 중...`;
+        const url = 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query);
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Overpass 응답 오류 ${res.status}`);
+        const data = await res.json();
+        const elements = data.elements || [];
+
+        const crosswalk = elements.find(e => e.tags && (e.tags.highway === 'crossing' || e.tags.crossing));
+        const trafficSignal = elements.find(e => e.tags && e.tags.highway === 'traffic_signals');
+        const road = elements.find(e => e.type === 'way' && e.tags && e.tags.highway);
+
+        gpsRiskZone = Boolean(crosswalk || trafficSignal || road);
+
+        let reason = '주변 위험구역 데이터 없음';
+        if (crosswalk) reason = '횡단보도 또는 crossing 태그 감지';
+        else if (trafficSignal) reason = '교통신호 근처 감지';
+        else if (road) reason = `도로 근처 감지: ${road.tags.highway}`;
+
+        geoDetail.textContent = `${currentPositionText}\n판정: ${reason}\n검색 반경: ${radius}m`;
+        log(`GPS 판정: ${reason}`);
+        updateZoneUI();
+      } catch (error) {
+        // Overpass API가 막히거나 CORS/네트워크 문제가 있으면 GPS 좌표만 표시하고 데모 모드를 권장.
+        gpsRiskZone = false;
+        geoDetail.textContent = `${currentPositionText}\n지도 데이터 조회 실패: ${error.message}\n발표 시에는 위험구역 데모 버튼을 사용할 수 있습니다.`;
+        log(`지도 데이터 조회 실패: ${error.message}`);
+        updateZoneUI();
+      }
+    }
+
+    startBtn.addEventListener('click', async () => {
+      if (started) return;
+      started = true;
+      startBtn.textContent = '실행 중';
+      startBtn.disabled = true;
+      setStatus(mainStatus, '시스템 시작 중...', 'warn');
+
+      try {
+        await startCamera();
+        startGPS();
+        setStatus(mainStatus, '안전 상태입니다', 'safe');
+        log('시스템 시작 완료');
+      } catch (error) {
+        setStatus(mainStatus, '카메라 시작 실패', 'danger');
+        cameraBadge.textContent = '카메라 실패';
+        log(`카메라 오류: ${error.message}`);
+      }
+    });
+
+    soundBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? '소리 끄기' : '소리 켜기';
+      soundBtn.classList.toggle('secondary', !soundEnabled);
+      log(soundEnabled ? '경고음 활성화' : '경고음 비활성화');
+      if (soundEnabled) beep();
+    });
+
+    demoZoneBtn.addEventListener('click', () => {
+      demoRiskZone = !demoRiskZone;
+      demoZoneBtn.textContent = demoRiskZone ? '위험구역 데모 ON' : '위험구역 데모 OFF';
+      demoZoneBtn.classList.toggle('secondary', !demoRiskZone);
+      updateZoneUI();
+      log(demoRiskZone ? '위험구역 데모 활성화' : '위험구역 데모 비활성화');
+    });
+
+    resetBtn.addEventListener('click', () => {
+      warningCount = 0;
+      headDownStart = null;
+      eyeClosedStart = null;
+      lastWarning = false;
+      lastEyeWarning = false;
+      countStatus.textContent = '0회';
+      bigAlert.style.display = 'none';
+      setStatus(mainStatus, started ? '안전 상태입니다' : '시작 버튼을 누르세요', 'safe');
+      log('카운터 초기화');
+    });
+  </script>
+</body>
+</html>
